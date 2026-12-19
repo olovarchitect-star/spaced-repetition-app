@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="vi" class="antialiased">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lặp Lại — Ôn tập ngắt quãng (SM-2)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Hiệu ứng lật thẻ 3D mượt mà */
+    .perspective-1000 {
+      perspective: 1000px;
+    }
+    .transform-style-3d {
+      transform-style: preserve-3d;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .rotate-y-180 {
+      transform: rotateY(180deg);
+    }
+    .backface-hidden {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    /* Thanh cuộn tối giản */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #d6d3d1;
+      border-radius: 9999px;
+    }
+    .dark ::-webkit-scrollbar-thumb {
+      background: #3f3f46;
+    }
+  </style>
+</head>
+<body class="bg-[#FAF9F6] text-stone-900 dark:bg-zinc-950 dark:text-zinc-100 min-h-screen transition-colors duration-200 selection:bg-stone-900 selection:text-white dark:selection:bg-zinc-100 dark:selection:text-zinc-900">
+
+  <!-- Toast thông báo nhẹ nhàng (thay thế hoàn toàn alert) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Thanh điều hướng trên cùng -->
+  <header class="sticky top-0 z-30 bg-[#FAF9F6]/85 dark:bg-zinc-950/85 backdrop-blur-md border-b border-stone-200/80 dark:border-zinc-800/80">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Logo -->
+      <button onclick="navigate('dashboard')" class="flex items-center gap-2.5 group focus:outline-none">
+        <div class="w-8 h-8 rounded-lg bg-stone-900 dark:bg-zinc-100 text-white dark:text-zinc-900 flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </div>
+        <div class="text-left">
+          <div class="text-sm font-semibold tracking-tight leading-none">Lặp Lại</div>
+          <div class="text-[11px] text-stone-500 dark:text-zinc-400 mt-0.5 leading-none">Thuật toán SM-2</div>
+        </div>
+      </button>
+
+      <!-- Hành động bên phải -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <!-- Nút Thông báo nhắc nhở -->
+        <button id="notif-btn" onclick="toggleNotifications()" title="Bật/tắt nhắc nhở trình duyệt" class="p-2 rounded-lg text-stone-500 hover:text-stone-900 hover:bg-stone-200/60 dark:text-zinc-400 dark:hover:text-zinc-100 dark:hover:bg-zinc-800/80 transition-colors flex items-center gap-1.5 text-xs font-medium">
+          <svg id="notif-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+          </svg>
+          <span class="hidden md:inline" id="notif-label">Nhắc nhở</span>
+        </button>
+
+        <!-- Xuất JSON -->
+        <button onclick="exportData()" title="Xuất dữ liệu sao lưu (JSON)" class="p-2 rounded-lg text-stone-500 hover:text-stone-900 hover:bg-stone-200/60 dark:text-zinc-400 dark:hover:text-zinc-100 dark:hover:bg-zinc-800/80 transition-colors flex items-center gap-1.5 text-xs font-medium">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span class="hidden sm:inline">Xuất</span>
+        </button>
+
+        <!-- Nhập JSON -->
+        <label title="Nhập dữ liệu từ tệp JSON" class="p-2 rounded-lg text-stone-500 hover:text-stone-900 hover:bg-stone-200/60 dark:text-zinc-400 dark:hover:text-zinc-100 dark:hover:bg-zinc-800/80 transition-colors flex items-center gap-1.5 text-xs font-medium cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          <span class="hidden sm:inline">Nhập</span>
+          <input type="file" accept=".json,application/json" class="hidden" onchange="importData(event)" />
+        </label>
+
+        <!-- Đổi giao diện Sáng / Tối -->
+        <button onclick="toggleTheme()" title="Chế độ sáng / tối" class="p-2 rounded-lg text-stone-500 hover:text-stone-900 hover:bg-stone-200/60 dark:text-zinc-400 dark:hover:text-zinc-100 dark:hover:bg-zinc-800/80 transition-colors">
+          <svg id="theme-icon-sun" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <svg id="theme-icon-moon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Nội dung chính -->
+  <main class="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+    <!-- VIEW 1: DASHBOARD -->
+    <section id="view-dashboard" class="space-y-8">
+      <!-- Tiêu đề chào & Banner nhắc nhở -->
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight text-stone-900 dark:text-zinc-50">Tổng quan ôn tập</h1>
+          <p id="dashboard-subtitle" class="text-sm text-stone-500 dark:text-zinc-400 mt-1">Đang tải tiến độ hôm nay...</p>
+        </div>
+        <button onclick="openDeckModal()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-zinc-900 text-sm font-medium shadow-sm transition-all active:scale-[0.98]">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          Tạo bộ thẻ mới
+        </button>
+      </div>
+
+      <!-- Các thẻ thống kê nhanh -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-stone-200/80 dark:border-zinc-800">
+          <div class="text-xs font-medium text-stone-500 dark:text-zinc-400 uppercase tracking-wider">Cần ôn hôm nay</div>
+          <div id="stat-due" class="text-3xl font-semibold mt-2 tracking-tight text-amber-600 dark:text-amber-400">0</div>
+          <div id="stat-due-note" class="text-xs text-stone-400 dark:text-zinc-500 mt-1">Sẵn sàng bắt đầu</div>
+        </div>
+        <div class="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-stone-200/80 dark:border-zinc-800">
+          <div class="text-xs font-medium text-stone-500 dark:text-zinc-400 uppercase tracking-wider">Đã ôn hôm nay</div>
+          <div id="stat-reviewed" class="text-3xl font-semibold mt-2 tracking-tight">0</div>
+          <div class="text-xs text-stone-400 dark:text-zinc-500 mt-1">Lượt đánh giá</div>
+        </div>
+        <div class="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-stone-200/80 dark:border-zinc-800">
+          <div class="text-xs font-medium text-stone-500 dark:text-zinc-400 uppercase tracking-wider">Chuỗi ngày học</div>
+          <div class="flex items-baseline gap-1 mt-2">
+            <span id="stat-streak" class="text-3xl font-semibold tracking-tight">0</span>
+            <span class="text-xs text-stone-500 dark:text-zinc-400">ngày</span>
+          </div>
+          <div class="text-xs text-stone-400 dark:text-zinc-500 mt-1">Duy trì đều đặn</div>
+        </div>
+        <div class="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-stone-200/80 dark:border-zinc-800">
+          <div class="text-xs font-medium text-stone-500 dark:text-zinc-400 uppercase tracking-wider">Tổng số thẻ</div>
+          <div id="stat-total" class="text-3xl font-semibold mt-2 tracking-tight">0</div>
+          <div id="stat-decks-count" class="text-xs text-stone-400 dark:text-zinc-500 mt-1">0 bộ thẻ</div>
+        </div>
+      </div>
+
+      <!-- Lịch ôn tập 7 ngày tới (biểu đồ cột tối giản) -->
+      <div class="p-5 sm:p-6 rounded-2xl bg-white dark:bg-zinc-900 border border-stone-200/80 dark:border-zinc-800">
+        <div class="flex items-center justify-between mb-5">
+          <div>
+            <h2 class="text-sm font-semibold text-stone-900 dark:text-zinc-100">Lịch nhắc nhở 7 ngày tới</h2>
+            <p class="text-xs text-stone-500 dark:text-zinc-400 mt-0.5">Số lượng thẻ đến hạn theo thuật toán SM-2</p>
+          </div>
+          <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-stone-100 dark:bg-zinc-800 text-stone-600 dark:text-zinc-300">Tự động</span>
+        </div>
+        <div id="schedule-chart" class="grid grid-cols-7 gap-2 sm:gap-4 items-end h-28 pt-2">
+          <!-- Render bằng JS -->
+        </div>
+      </div>
+
+      <!-- Danh sách bộ thẻ -->
+      <div>
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-base font-semibold text-stone-900 dark:text-zinc-100">Bộ thẻ của bạn</h2>
+          <span id="due-summary-badge" class="text-xs font-medium text-stone-500 dark:text-zinc-400"></span>
+        </div>
+        <div id="decks-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Render bằng JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: QUẢN LÝ BỘ THẺ & THẺ -->
+    <section id="view-deck" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <button onclick="navigate('dashboard')" class="p-2 -ml-2 rounded-lg text-stone-500 hover:text-stone-900 hover:bg-stone-200/60 dark:text-zinc-400 dark:hover:text-zinc-100 dark:hover:bg-zinc-800 transition-colors" title="Quay lại">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+            </svg>
+          </button>
+          <div>
+            <h1 id="deck-view-title" class="text-xl sm:text-2xl font-semibold tracking-tight">Tên bộ thẻ</h1>
+            <p id="deck-view-desc" class="text-xs sm:text-sm text-stone-500 dark:text-zinc-400 mt-0.5"></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="startStudy(currentDeckId)" id="deck-study-btn" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-zinc-900 text-sm font-medium transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            Ôn tập ngay
+          </button>
+          <button onclick="openCardModal()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-700 hover:bg-stone-50 dark:hover:bg-zinc-800 text-sm font-medium transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            Thêm thẻ
+          </button>
+        </div>
+      </div>
+
+      <!-- Thanh tìm kiếm & lọc thẻ -->
+      <div class="flex flex-col sm:flex-row gap-3">
+        <div class="relative flex-1">
+          <svg class="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input id="card-search" type="text" oninput="renderDeckCards()" placeholder="Tìm kiếm mặt trước, mặt sau hoặc thẻ (tag)..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900/10 dark:focus:ring-zinc-100/20" />
+        </div>
+        <select id="card-filter" onchange="renderDeckCards()" class="px-3.5 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900/10 dark:focus:ring-zinc-100/20">
+          <option value="all">Tất cả thẻ</option>
+          <option value="due">Cần ôn hôm nay</option>
+          <option value="new">Thẻ mới</option>
+          <option value="learned">Đang ghi nhớ</option>
+        </select>
+      </div>
+
+      <!-- Danh sách thẻ -->
+      <div id="cards-list" class="space-y-3">
+        <!-- Render bằng JS -->
+      </div>
+    </section>
+
+    <!-- VIEW 3: CHẾ ĐỘ HỌC (STUDY MODE) -->
+    <section id="view-study" class="hidden max-w-2xl mx-auto space-y-6">
+      <!-- Header phiên học -->
+      <div class="flex items-center justify-between">
+        <button onclick="navigate('dashboard')" class="inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-stone-900 dark:text-zinc-400 dark:hover:text-zinc-100 transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+          Thoát
+        </button>
+        <div id="study-deck-name" class="text-sm font-medium text-stone-700 dark:text-zinc-300 truncate max-w-[200px] sm:max-w-xs"></div>
+        <div id="study-counter" class="text-xs font-medium text-stone-500 dark:text-zinc-400 tabular-nums">0 / 0</div>
+      </div>
+
+      <!-- Thanh tiến độ -->
+      <div class="h-1.5 w-full bg-stone-200 dark:bg-zinc-800 rounded-full overflow-hidden">
+        <div id="study-progress-bar" class="h-full bg-stone-900 dark:bg-zinc-100 transition-all duration-300 rounded-full" style="width: 0%"></div>
+      </div>
+
+      <!-- Vùng chứa thẻ Flashcard -->
+      <div id="study-card-stage" class="perspective-1000">
+        <div id="flashcard-inner" onclick="flipCard()" class="transform-style-3d relative w-full min-h-[320px] sm:min-h-[360px] cursor-pointer select-none">
+          <!-- Mặt trước -->
+          <div class="backface-hidden absolute inset-0 bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-3xl p-8 sm:p-10 flex flex-col items-center justify-center text-center shadow-sm">
+            <div id="card-front-tags" class="absolute top-6 left-6 right-6 flex flex-wrap justify-center gap-1.5"></div>
+            <div class="text-xs uppercase tracking-widest text-stone-400 dark:text-zinc-500 mb-3">Câu hỏi</div>
+            <div id="card-front-text" class="text-2xl sm:text-3xl font-semibold tracking-tight leading-snug text-stone-900 dark:text-zinc-50"></div>
+            <div class="absolute bottom-6 text-xs text-stone-400 dark:text-zinc-500">Chạm hoặc nhấn <kbd class="px-1.5 py-0.5 rounded bg-stone-100 dark:bg-zinc-800 font-mono text-[10px] border border-stone-200 dark:border-zinc-700">Space</kbd> để xem đáp án</div>
+          </div>
+
+          <!-- Mặt sau -->
+          <div class="backface-hidden rotate-y-180 absolute inset-0 bg-white dark:bg-zinc-900 border border-stone-300 dark:border-zinc-700 rounded-3xl p-8 sm:p-10 flex flex-col items-center justify-center text-center shadow-sm">
+            <div class="text-xs uppercase tracking-widest text-stone-400 dark:text-zinc-500 mb-3">Đáp án</div>
+            <div id="card-back-text" class="text-xl sm:text-2xl font-semibold tracking-tight leading-snug text-stone-900 dark:text-zinc-50"></div>
+            <div id="card-note-box" class="mt-5 p-3.5 rounded-xl bg-stone-50 dark:bg-zinc-800/70 border border-stone-200/70 dark:border-zinc-700/70 text-sm text-stone-600 dark:text-zinc-300 max-w-md w-full hidden"></div>
+            <div id="card-meta-info" class="absolute bottom-5 text-[11px] text-stone-400 dark:text-zinc-500 tabular-nums"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Các nút điều khiển đánh giá -->
+      <div id="study-controls" class="pt-2">
+        <!-- Nút lật thẻ (khi chưa lật) -->
+        <button id="show-answer-btn" onclick="flipCard()" class="w-full py-3.5 rounded-2xl bg-stone-900 hover:bg-stone-800 dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-zinc-900 font-medium text-sm shadow-sm transition-all active:scale-[0.99]">
+          Hiển thị đáp án <span class="opacity-60 font-normal ml-1">(Space)</span>
+        </button>
+
+        <!-- 4 nút đánh giá SM-2 (khi đã lật) -->
+        <div id="rating-buttons" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+          <button onclick="rateCard(1)" class="flex flex-col items-center justify-center p-3.5 rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 hover:bg-rose-100/80 dark:bg-rose-950/30 dark:hover:bg-rose-950/60 text-rose-700 dark:text-rose-300 transition-all active:scale-[0.97]">
+            <span class="text-sm font-semibold">Quên</span>
+            <span id="preview-1" class="text-[11px] opacity-80 mt-0.5 tabular-nums">10 phút</span>
+            <span class="text-[10px] opacity-50 mt-1 hidden sm:inline">[1]</span>
+          </button>
+          <button onclick="rateCard(2)" class="flex flex-col items-center justify-center p-3.5 rounded-2xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 hover:bg-amber-100/80 dark:bg-amber-950/30 dark:hover:bg-amber-950/60 text-amber-700 dark:text-amber-300 transition-all active:scale-[0.97]">
+            <span class="text-sm font-semibold">Khó</span>
+            <span id="preview-2" class="text-[11px] opacity-80 mt-0.5 tabular-nums">1 ngày</span>
+            <span class="text-[10px] opacity-50 mt-1 hidden sm:inline">[2]</span>
+          </button>
+          <button onclick="rateCard(3)" class="flex flex-col items-center justify-center p-3.5 rounded-2xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 hover:bg-emerald-100/80 dark:bg-emerald-950/30 dark:hover:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 transition-all active:scale-[0.97]">
+            <span class="text-sm font-semibold">Tốt</span>
+            <span id="preview-3" class="text-[11px] opacity-80 mt-0.5 tabular-nums">1 ngày</span>
+            <span class="text-[10px] opacity-50 mt-1 hidden sm:inline">[3]</span>
+          </button>
+          <button onclick="rateCard(4)" class="flex flex-col items-center justify-center p-3.5 rounded-2xl border border-sky-200 dark:border-sky-900/60 bg-sky-50/70 hover:bg-sky-100/80 dark:bg-sky-950/30 dark:hover:bg-sky-950/60 text-sky-700 dark:text-sky-300 transition-all active:scale-[0.97]">
+            <span class="text-sm font-semibold">Dễ</span>
+            <span id="preview-4" class="text-[11px] opacity-80 mt-0.5 tabular-nums">4 ngày</span>
+            <span class="text-[10px] opacity-50 mt-1 hidden sm:inline">[4]</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Màn hình hoàn thành phiên ôn tập -->
+      <div id="study-complete" class="hidden text-center py-12 px-6 bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-3xl space-y-4">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+        </div>
+        <h2 class="text-2xl font-semibold tracking-tight">Hoàn thành xuất sắc!</h2>
+        <p id="study-complete-msg" class="text-sm text-stone-500 dark:text-zinc-400 max-w-sm mx-auto">Bạn đã ôn tập xong tất cả các thẻ đến hạn trong bộ thẻ này.</p>
+        <div class="pt-4 flex flex-wrap justify-center gap-3">
+          <button onclick="navigate('dashboard')" class="px-5 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-zinc-900 text-sm font-medium transition-colors">Về trang tổng quan</button>
+          <button onclick="manageDeck(currentDeckId)" class="px-5 py-2.5 rounded-xl border border-stone-200 dark:border-zinc-700 hover:bg-stone-50 dark:hover:bg-zinc-800 text-sm font-medium transition-colors">Xem bộ thẻ</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL: TẠO / SỬA BỘ THẺ -->
+  <div id="deck-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-stone-950/40 backdrop-blur-sm">
+    <div class="w-full max-w-md bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl p-6 shadow-xl">
+      <h3 id="deck-modal-title" class="text-lg font-semibold">Tạo bộ thẻ mới</h3>
+      <form onsubmit="saveDeck(event)" class="mt-4 space-y-4">
+        <input type="hidden" id="deck-form-id" />
+        <div>
+          <label class="block text-xs font-medium text-stone-600 dark:text-zinc-400 mb-1.5">Tên bộ thẻ *</label>
+          <input id="deck-form-name" type="text" required placeholder="Ví dụ: Từ vựng IELTS, Công thức Vật lý..." class="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900/15 dark:focus:ring-zinc-100/20" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-stone-600 dark:text-zinc-400 mb-1.5">Mô tả ngắn</label>
+          <textarea id="deck-form-desc" rows="2" placeholder="Ghi chú về nội dung hoặc mục tiêu ôn tập..." class="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900/15 dark:focus:ring-zinc-100/20 resize-none"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeDeckModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-stone-600 dark:text-zinc-400 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors">Hủy</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-zinc-900 text-sm font-medium transition-colors">Lưu bộ thẻ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: TẠO / SỬA THẺ -->
+  <div id="card-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-stone-950/40 backdrop-blur-sm">
+    <div class="w-full max-w-lg bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl p-6 shadow-xl">
+      <h3 id="card-modal-title" class="text-lg font-semibold">Thêm thẻ mới</h3>
+      <form onsubmit="saveCard(event)" class="mt-4 space-y-4">
+        <input type="hidden" id="card-form-id" />
+        <div>
+          <label class="block text-xs font-medium text-stone-600 dark:text-zinc-400 mb-1.5">Mặt trước (Câu hỏi / Từ vựng) *</label>
+          <textarea id="card-form-front" rows="2" required placeholder="Nhập nội dung cần nhớ..." class="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900/15 dark:focus:ring-zinc-100/20 resize-none"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-stone-600 dark:text-zinc-400 mb-1.5">Mặt sau (Đáp án / Nghĩa) *</label>
+          <textarea id="card-form-back" rows="2" required placeholder="Nhập câu trả lời hoặc định nghĩa..." class="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900/15 dark:focus:ring-zinc-100/20 resize-none"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-stone-600 dark:text-zinc-400 mb-1.5">Ghi chú / Ví dụ minh họa (tùy chọn)</label>
+          <textarea id="card-form-note" rows="2" placeholder="Ví dụ câu, mẹo ghi nhớ..." class="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900/15 dark:focus:ring-zinc-100/20 resize-none"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-stone-600 dark:text-zinc-400 mb-1.5">Thẻ phân loại (cách nhau bởi dấu phẩy)</label>
+          <input id="card-form-tags" type="text" placeholder="ví dụ: động từ, quan trọng, chương 1" class="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900/15 dark:focus:ring-zinc-100/20" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeCardModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-stone-600 dark:text-zinc-400 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors">Hủy</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-zinc-900 text-sm font-medium transition-colors">Lưu thẻ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL XÁC NHẬN XÓA (thay thế confirm()) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-stone-950/40 backdrop-blur-sm">
+    <div class="w-full max-w-sm bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl p-6 shadow-xl">
+      <h3 id="confirm-title" class="text-base font-semibold">Xác nhận xóa</h3>
+      <p id="confirm-message" class="text-sm text-stone-500 dark:text-zinc-400 mt-2"></p>
+      <div class="flex justify-end gap-2 mt-6">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-stone-600 dark:text-zinc-400 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-colors">Hủy</button>
+        <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium transition-colors">Xóa</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. QUẢN LÝ TRẠNG THÁI & LƯU TRỮ LOCALSTORAGE
+       ========================================================================= */
+    const STORAGE_KEY = 'lap_lai_sm2_data_v1';
+
+    const DEFAULT_STATE = {
+      theme: 'light',
+      notificationsEnabled: false,
+      stats: {
+        streak: 1,
+        lastStudyDate: null,
+        dailyCounts: {} // { 'YYYY-MM-DD': count }
+      },
+      decks: [
+        {
+          id: 'deck-sample-en',
+          name: 'Từ vựng Tiếng Anh giao tiếp',
+          description: 'Các từ và cụm từ thiết yếu ôn tập theo phương pháp lặp lại ngắt quãng.',
+          createdAt: Date.now()
+        },
+        {
+          id: 'deck-sample-tech',
+          name: 'Khái niệm Lập trình & Tư duy',
+          description: 'Các nguyên lý cốt lõi dễ quên trong công việc hàng ngày.',
+          createdAt: Date.now()
+        }
+      ],
+      cards: [
+        {
+          id: 'card-1',
+          deckId: 'deck-sample-en',
+          front: 'Resilient (adj)',
+          back: 'Kiên cường, có khả năng phục hồi nhanh',
+          note: 'Ví dụ: She is remarkably resilient after facing setbacks.',
+          tags: ['tính từ', 'cốt lõi'],
+          easeFactor: 2.5,
+          interval: 0,
+          repetitions: 0,
+          dueDate: Date.now()
+        },
+        {
+          id: 'card-2',
+          deckId: 'deck-sample-en',
+          front: 'Consistent (adj)',
+          back: 'Nhất quán, đều đặn, bền bỉ',
+          note: 'Consistent daily practice beats occasional cramming.',
+          tags: ['tính từ'],
+          easeFactor: 2.5,
+          interval: 0,
+          repetitions: 0,
+          dueDate: Date.now()
+        },
+        {
+          id: 'card-3',
+          deckId: 'deck-sample-en',
+          front: 'Serendipity (n)',
+          back: 'Sự tình cờ may mắn',
+          note: 'Tìm thấy điều tuyệt vời một cách không chủ đích.',
+          tags: ['danh từ', 'hay'],
+          easeFactor: 2.5,
+          interval: 1,
+          repetitions: 1,
+          dueDate: Date.now() + 86400000 * 2
+        },
+        {
+          id: 'card-4',
+          deckId: 'deck-sample-tech',
+          front: 'Thuật toán SM-2 hoạt động dựa trên nguyên lý nào?',
+          back: 'Giãn cách thời gian ôn tập theo đường cong quên lãng của Ebbinghaus',
+          note: 'Mỗi lần nhớ tốt, khoảng cách (interval) được nhân với hệ số dễ (Ease Factor).',
+          tags: ['học tập'],
+          easeFactor: 2.5,
+          interval: 0,
+          repetitions: 0,
+          dueDate: Date.now()
+        }
+      ]
+    };
+
+    let state = loadState();
+    let currentView = 'dashboard';
+    let currentDeckId = null;
+    let studyQueue = [];
+    let currentCardIndex = 0;
+    let isFlipped = false;
+    let confirmCallback = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(DEFAULT_STATE),
+          ...parsed,
+          stats: { ...DEFAULT_STATE.stats, ...(parsed.stats || {}) }
+        };
+      } catch (e) {
+        console.error('Lỗi đọc dữ liệu:', e);
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('Không thể lưu dữ liệu vào trình duyệt.', 'error');
+      }
+    }
+
+    /* =========================================================================
+       2. THUẬT TOÁN SM-2 (SPACED REPETITION)
+       rating: 1 (Quên / Again), 2 (Khó / Hard), 3 (Tốt / Good), 4 (Dễ / Easy)
+       ========================================================================= */
+    function calculateSM2(card, rating) {
+      let ease = card.easeFactor ?? 2.5;
+      let reps = card.repetitions ?? 0;
+      let interval = card.interval ?? 0; // đơn vị: ngày (0 = thẻ mới / học lại trong ngày)
+      let dueDate;
+
+      const DAY_MS = 86400000;
+      const TEN_MIN_MS = 600000;
+
+      if (rating === 1) {
+        // Quên: reset repetitions, ôn lại sau 10 phút
+        reps = 0;
+        interval = 0;
+        ease = Math.max(1.3, ease - 0.2);
+        dueDate = Date.now() + TEN_MIN_MS;
+      } else if (rating === 2) {
+        // Khó
+        if (reps === 0) {
+          interval = 1;
+        } else {
+          interval = Math.max(1, Math.round(interval * 1.2));
+        }
+        ease = Math.max(1.3, ease - 0.15);
+        reps = reps === 0 ? 1 : reps + 1;
+        dueDate = Date.now() + interval * DAY_MS;
+      } else if (rating === 3) {
+        // Tốt
+        if (reps === 0) interval = 1;
+        else if (reps === 1) interval = 6;
+        else interval = Math.max(1, Math.round(interval * ease));
+        reps += 1;
+        dueDate = Date.now() + interval * DAY_MS;
+      } else if (rating === 4) {
+        // Dễ
+        if (reps === 0) interval = 4;
+        else if (reps === 1) interval = 10;
+        else interval = Math.max(2, Math.round(interval * ease * 1.3));
+        ease = Math.min(3.5, ease + 0.15);
+        reps += 1;
+        dueDate = Date.now() + interval * DAY_MS;
+      }
+
+      return {
+        easeFactor: Number(ease.toFixed(2)),
+        interval,
+        repetitions: reps,
+        dueDate
+      };
+    }
+
+    function formatInterval(result, rating) {
+      if (rating === 1) return '10 phút';
+      const days = result.interval;
+      if (days < 30) return `${days} ngày`;
+      const months = (days / 30).toFixed(1).replace(/\.0$/, '');
+      if (days < 365) return `${months} tháng`;
+      const years = (days / 365).toFixed(1).replace(/\.0$/, '');
+      return `${years} năm`;
+    }
+
+    function getTodayKey() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function endOfTodayTs() {
+      const d = new Date();
+      d.setHours(23, 59, 59, 999);
+      return d.getTime();
+    }
+
+    function isCardDue(card) {
+      return (card.dueDate || 0) <= endOfTodayTs();
+    }
+
+    /* =========================================================================
+       3. ĐIỀU HƯỚNG & RENDER GIAO DIỆN
+       ========================================================================= */
+    function navigate(view) {
+      currentView = view;
+      document.getElementById('view-dashboard').classList.toggle('hidden', view !== 'dashboard');
+      document.getElementById('view-deck').classList.toggle('hidden', view !== 'deck');
+      document.getElementById('view-study').classList.toggle('hidden', view !== 'study');
+
+      if (view === 'dashboard') {
+        renderDashboard();
+      } else if (view === 'deck') {
+        renderDeckView();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderDashboard() {
+      const todayKey = getTodayKey();
+      const totalCards = state.cards.length;
+      const dueCards = state.cards.filter(isCardDue).length;
+      const reviewedToday = state.stats.dailyCounts[todayKey] || 0;
+
+      document.getElementById('stat-due').textContent = dueCards;
+      document.getElementById('stat-due-note').textContent = dueCards > 0 ? 'Cần ôn tập ngay' : 'Đã xong hôm nay';
+      document.getElementById('stat-reviewed').textContent = reviewedToday;
+      document.getElementById('stat-streak').textContent = state.stats.streak || 0;
+      document.getElementById('stat-total').textContent = totalCards;
+      document.getElementById('stat-decks-count').textContent = `${state.decks.length} bộ thẻ`;
+
+      const subtitle = document.getElementById('dashboard-subtitle');
+      subtitle.textContent = dueCards > 0
+        ? `Bạn có ${dueCards} thẻ đến hạn ôn tập hôm nay.`
+        : 'Tuyệt vời! Hiện không có thẻ nào quá hạn.';
+
+      const badge = document.getElementById('due-summary-badge');
+      badge.textContent = `${state.decks.length} bộ thẻ`;
+
+      renderScheduleChart();
+      renderDecksGrid();
+    }
+
+    function renderScheduleChart() {
+      const container = document.getElementById('schedule-chart');
+      const dayLabels = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+      const days = [];
+      let maxCount = 1;
+
+      for (let i = 0; i < 7; i++) {
+        const start = new Date();
+        start.setHours(0, 0, 0, 0);
+        start.setDate(start.getDate() + i);
+        const end = new Date(start);
+        end.setHours(23, 59, 59, 999);
+
+        let count = 0;
+        if (i === 0) {
+          // Hôm nay bao gồm cả thẻ quá hạn
+          count = state.cards.filter(c => (c.dueDate || 0) <= end.getTime()).length;
+        } else {
+          count = state.cards.filter(c => (c.dueDate || 0) >= start.getTime() && (c.dueDate || 0) <= end.getTime()).length;
+        }
+        if (count > maxCount) maxCount = count;
+        days.push({ label: i === 0 ? 'Nay' : dayLabels[start.getDay()], count, isToday: i === 0 });
+      }
+
+      container.innerHTML = days.map(d => {
+        const heightPct = d.count === 0 ? 6 : Math.max(16, Math.round((d.count / maxCount) * 100));
+        const barColor = d.isToday
+          ? (d.count > 0 ? 'bg-amber-500 dark:bg-amber-400' : 'bg-stone-300 dark:bg-zinc-700')
+          : 'bg-stone-900/85 dark:bg-zinc-200/85';
+        return `
+          <div class="flex flex-col items-center justify-end h-full gap-1.5">
+            <span class="text-[11px] font-medium tabular-nums ${d.count > 0 ? 'text-stone-700 dark:text-zinc-200' : 'text-stone-400 dark:text-zinc-600'}">${d.count}</span>
+            <div class="w-full max-w-[36px] rounded-t-lg transition-all duration-300 ${barColor}" style="height: ${heightPct}%"></div>
+            <span class="text-[11px] ${d.isToday ? 'font-semibold text-stone-900 dark:text-zinc-100' : 'text-stone-500 dark:text-zinc-400'}">${d.label}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderDecksGrid() {
+      const grid = document.getElementById('decks-grid');
+      if (state.decks.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full py-12 text-center bg-white dark:bg-zinc-900 border border-dashed border-stone-300 dark:border-zinc-700 rounded-2xl">
+            <p class="text-sm text-stone-500 dark:text-zinc-400">Chưa có bộ thẻ nào. Hãy tạo bộ thẻ đầu tiên để bắt đầu học!</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = state.decks.map(deck => {
+        const deckCards = state.cards.filter(c => c.deckId === deck.id);
+        const dueCount = deckCards.filter(isCardDue).length;
+        return `
+          <div class="group p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-stone-200/80 dark:border-zinc-800 hover:border-stone-300 dark:hover:border-zinc-700 transition-all flex flex-col justify-between gap-4">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <h3 class="text-base font-semibold text-stone-900 dark:text-zinc-50 truncate">${escapeHtml(deck.name)}</h3>
+                <p class="text-xs text-stone-500 dark:text-zinc-400 mt-1 line-clamp-2">${escapeHtml(deck.description || 'Không có mô tả')}</p>
+              </div>
+              <div class="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0">
+                <button onclick="openDeckModal('${deck.id}')" title="Sửa bộ thẻ" class="p-1.5 rounded-lg text-stone-400 hover:text-stone-900 hover:bg-stone-100 dark:hover:text-zinc-100 dark:hover:bg-zinc-800">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+                </button>
+                <button onclick="confirmDeleteDeck('${deck.id}')" title="Xóa bộ thẻ" class="p-1.5 rounded-lg text-stone-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-3 border-t border-stone-100 dark:border-zinc-800/80 gap-3">
+              <div class="flex items-center gap-3 text-xs">
+                <span class="font-medium ${dueCount > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-stone-400 dark:text-zinc-500'}">${dueCount} cần ôn</span>
+                <span class="text-stone-300 dark:text-zinc-700">•</span>
+                <span class="text-stone-500 dark:text-zinc-400">${deckCards.length} thẻ</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="manageDeck('${deck.id}')" class="px-3 py-1.5 rounded-lg text-xs font-medium text-stone-700 dark:text-zinc-300 bg-stone-100 hover:bg-stone-200/80 dark:bg-zinc-800 dark:hover:bg-zinc-700 transition-colors">
+                  Quản lý
+                </button>
+                <button onclick="startStudy('${deck.id}')" class="px-3 py-1.5 rounded-lg text-xs font-medium ${dueCount > 0 ? 'bg-stone-900 text-white hover:bg-stone-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white' : 'bg-stone-100 text-stone-500 hover:bg-stone-200 dark:bg-zinc-800 dark:text-zinc-400'} transition-colors">
+                  Ôn tập
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /* =========================================================================
+       4. QUẢN LÝ BỘ THẺ (DECK CRUD)
+       ========================================================================= */
+    function manageDeck(deckId) {
+      currentDeckId = deckId;
+      navigate('deck');
+    }
+
+    function renderDeckView() {
+      const deck = state.decks.find(d => d.id === currentDeckId);
+      if (!deck) { navigate('dashboard'); return; }
+      document.getElementById('deck-view-title').textContent = deck.name;
+      document.getElementById('deck-view-desc').textContent = deck.description || 'Chưa có mô tả cho bộ thẻ này.';
+      renderDeckCards();
+    }
+
+    function renderDeckCards() {
+      const list = document.getElementById('cards-list');
+      const query = (document.getElementById('card-search').value || '').toLowerCase().trim();
+      const filter = document.getElementById('card-filter').value;
+
+      let cards = state.cards.filter(c => c.deckId === currentDeckId);
+      if (filter === 'due') cards = cards.filter(isCardDue);
+      else if (filter === 'new') cards = cards.filter(c => (c.repetitions || 0) === 0);
+      else if (filter === 'learned') cards = cards.filter(c => (c.repetitions || 0) > 0);
+
+      if (query) {
+        cards = cards.filter(c =>
+          c.front.toLowerCase().includes(query) ||
+          c.back.toLowerCase().includes(query) ||
+          (c.note || '').toLowerCase().includes(query) ||
+          (c.tags || []).some(t => t.toLowerCase().includes(query))
+        );
+      }
+
+      if (cards.length === 0) {
+        list.innerHTML = `
+          <div class="py-12 text-center bg-white dark:bg-zinc-900 border border-dashed border-stone-300 dark:border-zinc-700 rounded-2xl">
+            <p class="text-sm text-stone-500 dark:text-zinc-400">Không tìm thấy thẻ nào phù hợp.</p>
+          </div>
+        `;
+        return;
+      }
+
+      list.innerHTML = cards.map(card => {
+        const due = isCardDue(card);
+        const dueText = due ? 'Đến hạn hôm nay' : `Ôn lại: ${new Date(card.dueDate).toLocaleDateString('vi-VN')}`;
+        const tagsHtml = (card.tags || []).map(t => `<span class="px-2 py-0.5 rounded-md text-[10px] font-medium bg-stone-100 dark:bg-zinc-800 text-stone-600 dark:text-zinc-300">${escapeHtml(t)}</span>`).join('');
+        return `
+          <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-stone-200/80 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="text-sm font-semibold text-stone-900 dark:text-zinc-100">${escapeHtml(card.front)}</div>
+              <div class="text-sm text-stone-600 dark:text-zinc-300">${escapeHtml(card.back)}</div>
+              ${card.note ? `<div class="text-xs text-stone-400 dark:text-zinc-500 italic">${escapeHtml(card.note)}</div>` : ''}
+              <div class="flex flex-wrap items-center gap-2 pt-1.5">
+                ${tagsHtml}
+                <span class="text-[11px] font-medium ${due ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}">${dueText}</span>
+                <span class="text-[11px] text-stone-400 dark:text-zinc-500 tabular-nums">• EF ${Number(card.easeFactor || 2.5).toFixed(2)}</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+              <button onclick="openCardModal('${card.id}')" class="p-2 rounded-lg text-stone-400 hover:text-stone-900 hover:bg-stone-100 dark:hover:text-zinc-100 dark:hover:bg-zinc-800" title="Sửa thẻ">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+              </button>
+              <button onclick="confirmDeleteCard('${card.id}')" class="p-2 rounded-lg text-stone-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50" title="Xóa thẻ">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openDeckModal(deckId = null) {
+      const modal = document.getElementById('deck-modal');
+      const deck = deckId ? state.decks.find(d => d.id === deckId) : null;
+      document.getElementById('deck-modal-title').textContent = deck ? 'Chỉnh sửa bộ thẻ' : 'Tạo bộ thẻ mới';
+      document.getElementById('deck-form-id').value = deck ? deck.id : '';
+      document.getElementById('deck-form-name').value = deck ? deck.name : '';
+      document.getElementById('deck-form-desc').value = deck ? (deck.description || '') : '';
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('deck-form-name').focus();
+    }
+
+    function closeDeckModal() {
+      const modal = document.getElementById('deck-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveDeck(e) {
+      e.preventDefault();
+      const id = document.getElementById('deck-form-id').value;
+      const name = document.getElementById('deck-form-name').value.trim();
+      const description = document.getElementById('deck-form-desc').value.trim();
+      if (!name) return;
+
+      if (id) {
+        const idx = state.decks.findIndex(d => d.id === id);
+        if (idx > -1) {
+          state.decks[idx].name = name;
+          state.decks[idx].description = description;
+        }
+        showToast('Đã cập nhật bộ thẻ.');
+      } else {
+        state.decks.push({
+          id: 'deck-' + Date.now(),
+          name,
+          description,
+          createdAt: Date.now()
+        });
+        showToast('Đã tạo bộ thẻ mới.');
+      }
+      saveState();
+      closeDeckModal();
+      renderDashboard();
+    }
+
+    function confirmDeleteDeck(deckId) {
+      const deck = state.decks.find(d => d.id === deckId);
+      if (!deck) return;
+      openConfirmModal(
+        'Xóa bộ thẻ?',
+        `Bộ thẻ "${deck.name}" cùng toàn bộ thẻ bên trong sẽ bị xóa vĩnh viễn.`,
+        () => {
+          state.decks = state.decks.filter(d => d.id !== deckId);
+          state.cards = state.cards.filter(c => c.deckId !== deckId);
+          saveState();
+          renderDashboard();
+          showToast('Đã xóa bộ thẻ.');
+        }
+      );
+    }
+
+    /* =========================================================================
+       5. QUẢN LÝ THẺ (CARD CRUD)
+       ========================================================================= */
+    function openCardModal(cardId = null) {
+      const modal = document.getElementById('card-modal');
+      const card = cardId ? state.cards.find(c => c.id === cardId) : null;
+      document.getElementById('card-modal-title').textContent = card ? 'Chỉnh sửa thẻ' : 'Thêm thẻ mới';
+      document.getElementById('card-form-id').value = card ? card.id : '';
+      document.getElementById('card-form-front').value = card ? card.front : '';
+      document.getElementById('card-form-back').value = card ? card.back : '';
+      document.getElementById('card-form-note').value = card ? (card.note || '') : '';
+      document.getElementById('card-form-tags').value = card ? (card.tags || []).join(', ') : '';
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('card-form-front').focus();
+    }
+
+    function closeCardModal() {
+      const modal = document.getElementById('card-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveCard(e) {
+      e.preventDefault();
+      const id = document.getElementById('card-form-id').value;
+      const front = document.getElementById('card-form-front').value.trim();
+      const back = document.getElementById('card-form-back').value.trim();
+      const note = document.getElementById('card-form-note').value.trim();
+      const tags = document.getElementById('card-form-tags').value
+        .split(',')
+        .map(t => t.trim())
+        .filter(Boolean);
+
+      if (!front || !back) return;
+
+      if (id) {
+        const idx = state.cards.findIndex(c => c.id === id);
+        if (idx > -1) {
+          state.cards[idx] = { ...state.cards[idx], front, back, note, tags };
+        }
+        showToast('Đã cập nhật thẻ.');
+      } else {
+        state.cards.push({
+          id: 'card-' + Date.now(),
+          deckId: currentDeckId,
+          front,
+          back,
+          note,
+          tags,
+          easeFactor: 2.5,
+          interval: 0,
+          repetitions: 0,
+          dueDate: Date.now()
+        });
+        showToast('Đã thêm thẻ mới.');
+      }
+      saveState();
+      closeCardModal();
+      renderDeckCards();
+    }
+
+    function confirmDeleteCard(cardId) {
+      openConfirmModal(
+        'Xóa thẻ này?',
+        'Thao tác này không thể hoàn tác.',
+        () => {
+          state.cards = state.cards.filter(c => c.id !== cardId);
+          saveState();
+          renderDeckCards();
+          showToast('Đã xóa thẻ.');
+        }
+      );
+    }
+
+    /* =========================================================================
+       6. CHẾ ĐỘ HỌC (STUDY MODE)
+       ========================================================================= */
+    function startStudy(deckId) {
+      currentDeckId = deckId;
+      const deck = state.decks.find(d => d.id === deckId);
+      if (!deck) return;
+
+      studyQueue = state.cards
+        .filter(c => c.deckId === deckId && isCardDue(c))
+        .sort((a, b) => (a.dueDate || 0) - (b.dueDate || 0));
+
+      currentCardIndex = 0;
+      isFlipped = false;
+
+      document.getElementById('study-deck-name').textContent = deck.name;
+      navigate('study');
+
+      if (studyQueue.length === 0) {
+        showStudyComplete('Hiện không có thẻ nào cần ôn tập trong bộ thẻ này.');
+      } else {
+        document.getElementById('study-card-stage').classList.remove('hidden');
+        document.getElementById('study-controls').classList.remove('hidden');
+        document.getElementById('study-complete').classList.add('hidden');
+        renderCurrentCard();
+      }
+    }
+
+    function renderCurrentCard() {
+      const card = studyQueue[currentCardIndex];
+      if (!card) {
+        showStudyComplete('Bạn đã hoàn thành toàn bộ thẻ đến hạn trong phiên ôn tập này.');
+        return;
+      }
+
+      isFlipped = false;
+      const inner = document.getElementById('flashcard-inner');
+      inner.classList.remove('rotate-y-180');
+
+      document.getElementById('show-answer-btn').classList.remove('hidden');
+      document.getElementById('rating-buttons').classList.add('hidden');
+
+      document.getElementById('card-front-text').textContent = card.front;
+      document.getElementById('card-back-text').textContent = card.back;
+
+      const tagsEl = document.getElementById('card-front-tags');
+      tagsEl.innerHTML = (card.tags || []).map(t => `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-stone-100 dark:bg-zinc-800 text-stone-500 dark:text-zinc-400">${escapeHtml(t)}</span>`).join('');
+
+      const noteBox = document.getElementById('card-note-box');
+      if (card.note) {
+        noteBox.textContent = card.note;
+        noteBox.classList.remove('hidden');
+      } else {
+        noteBox.classList.add('hidden');
+      }
+
+      document.getElementById('card-meta-info').textContent =
+        `Lặp: ${card.repetitions || 0} lần • Hệ số dễ (EF): ${Number(card.easeFactor || 2.5).toFixed(2)}`;
+
+      // Cập nhật xem trước khoảng thời gian SM-2 trên 4 nút đánh giá
+      for (let r = 1; r <= 4; r++) {
+        const res = calculateSM2(card, r);
+        document.getElementById(`preview-${r}`).textContent = formatInterval(res, r);
+      }
+
+      // Cập nhật tiến độ
+      const total = studyQueue.length;
+      document.getElementById('study-counter').textContent = `${currentCardIndex + 1} / ${total}`;
+      document.getElementById('study-progress-bar').style.width = `${Math.round((currentCardIndex / total) * 100)}%`;
+    }
+
+    function flipCard() {
+      if (currentView !== 'study' || !studyQueue[currentCardIndex]) return;
+      isFlipped = !isFlipped;
+      document.getElementById('flashcard-inner').classList.toggle('rotate-y-180', isFlipped);
+      if (isFlipped) {
+        document.getElementById('show-answer-btn').classList.add('hidden');
+        document.getElementById('rating-buttons').classList.remove('hidden');
+      } else {
+        document.getElementById('show-answer-btn').classList.remove('hidden');
+        document.getElementById('rating-buttons').classList.add('hidden');
+      }
+    }
+
+    function rateCard(rating) {
+      const card = studyQueue[currentCardIndex];
+      if (!card) return;
+
+      const updated = calculateSM2(card, rating);
+      const cardIdx = state.cards.findIndex(c => c.id === card.id);
+      if (cardIdx > -1) {
+        state.cards[cardIdx] = { ...state.cards[cardIdx], ...updated };
+      }
+
+      // Cập nhật thống kê ngày & chuỗi streak
+      const todayKey = getTodayKey();
+      state.stats.dailyCounts[todayKey] = (state.stats.dailyCounts[todayKey] || 0) + 1;
+      if (state.stats.lastStudyDate !== todayKey) {
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+        const yKey = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
+        state.stats.streak = state.stats.lastStudyDate === yKey ? (state.stats.streak || 0) + 1 : 1;
+        state.stats.lastStudyDate = todayKey;
+      }
+
+      // Nếu chọn Quên (1), đưa thẻ lại vào cuối hàng đợi để học lại ngay trong phiên
+      if (rating === 1) {
+        studyQueue.push({ ...state.cards[cardIdx] });
+      }
+
+      saveState();
+      currentCardIndex += 1;
+      renderCurrentCard();
+    }
+
+    function showStudyComplete(msg) {
+      document.getElementById('study-card-stage').classList.add('hidden');
+      document.getElementById('study-controls').classList.add('hidden');
+      document.getElementById('study-complete').classList.remove('hidden');
+      document.getElementById('study-complete-msg').textContent = msg;
+      document.getElementById('study-progress-bar').style.width = '100%';
+    }
+
+    /* =========================================================================
+       7. PHÍM TẮT (Space để lật, 1-4 để đánh giá)
+       ========================================================================= */
+    document.addEventListener('keydown', (e) => {
+      if (currentView !== 'study') return;
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        flipCard();
+      } else if (isFlipped && ['1', '2', '3', '4'].includes(e.key)) {
+        e.preventDefault();
+        rateCard(Number(e.key));
+      }
+    });
+
+    /* =========================================================================
+       8. SAO LƯU / KHÔI PHỤC JSON, THÔNG BÁO & THEME
+       ========================================================================= */
+    function exportData() {
+      const dataStr = JSON.stringify(state, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `lap-lai-backup-${getTodayKey()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Đã xuất tệp sao lưu JSON.');
+    }
+
+    function importData(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!Array.isArray(parsed.decks) || !Array.isArray(parsed.cards)) {
+            throw new Error('Cấu trúc tệp không hợp lệ.');
+          }
+          state = {
+            ...structuredClone(DEFAULT_STATE),
+            ...parsed,
+            stats: { ...DEFAULT_STATE.stats, ...(parsed.stats || {}) }
+          };
+          saveState();
+          applyTheme();
+          renderDashboard();
+          showToast('Đã khôi phục dữ liệu thành công!');
+        } catch (err) {
+          showToast('Tệp JSON không hợp lệ.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      applyTheme();
+      saveState();
+    }
+
+    function applyTheme() {
+      document.documentElement.classList.toggle('dark', state.theme === 'dark');
+    }
+
+    function toggleNotifications() {
+      if (!('Notification' in window)) {
+        showToast('Trình duyệt không hỗ trợ thông báo.', 'error');
+        return;
+      }
+      if (state.notificationsEnabled) {
+        state.notificationsEnabled = false;
+        saveState();
+        updateNotificationUI();
+        showToast('Đã tắt nhắc nhở trình duyệt.');
+        return;
+      }
+      Notification.requestPermission().then(permission => {
+        if (permission === 'granted') {
+          state.notificationsEnabled = true;
+          saveState();
+          updateNotificationUI();
+          showToast('Đã bật nhắc nhở ôn tập!');
+          const due = state.cards.filter(isCardDue).length;
+          if (due > 0) {
+            new Notification('Lặp Lại — Nhắc nhở ôn tập', {
+              body: `Bạn có ${due} thẻ đang chờ ôn tập hôm nay.`
+            });
+          }
+        } else {
+          showToast('Bạn đã từ chối quyền thông báo.', 'error');
+        }
+      });
+    }
+
+    function updateNotificationUI() {
+      const btn = document.getElementById('notif-btn');
+      const label = document.getElementById('notif-label');
+      if (state.notificationsEnabled && Notification?.permission === 'granted') {
+        btn.classList.add('text-amber-600', 'dark:text-amber-400');
+        label.textContent = 'Đang nhắc';
+      } else {
+        btn.classList.remove('text-amber-600', 'dark:text-amber-400');
+        label.textContent = 'Nhắc nhở';
+      }
+    }
+
+    /* =========================================================================
+       9. TIỆN ÍCH (MODAL XÁC NHẬN, TOAST, ESCAPE HTML)
+       ========================================================================= */
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onConfirm;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      confirmCallback = null;
+    }
+
+    document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+      if (confirmCallback) confirmCallback();
+      closeConfirmModal();
+    });
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const color = type === 'error'
+        ? 'bg-rose-600 text-white'
+        : 'bg-stone-900 dark:bg-zinc-100 text-white dark:text-zinc-900';
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl text-xs font-medium shadow-lg transition-all duration-300 translate-y-2 opacity-0 ${color}`;
+      el.textContent = message;
+      container.appendChild(el);
+      requestAnimationFrame(() => el.classList.remove('translate-y-2', 'opacity-0'));
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 2600);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Khởi tạo ứng dụng
+    applyTheme();
+    updateNotificationUI();
+    renderDashboard();
+  </script>
+</body>
+</html>
